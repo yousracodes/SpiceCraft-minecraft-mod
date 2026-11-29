@@ -61,7 +61,8 @@ Shift-click transfers are supported. The block uses a custom machine model and
 texture. Its bottom tray displays the inserted empty bottle, then the finished
 bottle with its saved spice color until collected. The display updates for nearby
 players and after loading the chunk. If both bottle slots are occupied, the
-finished output is displayed. Crafting recipes are not defined yet.
+finished output is displayed. The Spice Maker recipe unlocks in the recipe book
+when the player obtains a hopper.
 The input food is displayed in the top hopper, including when no bottle is
 inserted. It disappears when the last input food is consumed or removed.
 Shift-right-click with an empty spice bottle to insert it directly. Shift-right-click
