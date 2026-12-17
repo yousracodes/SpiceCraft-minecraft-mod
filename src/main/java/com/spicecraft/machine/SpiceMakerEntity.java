@@ -32,6 +32,8 @@ public class SpiceMakerEntity extends BlockEntity implements Container, MenuProv
     private ItemStack lastDisplayedBottle = ItemStack.EMPTY;
     private ItemStack lastDisplayedFood = ItemStack.EMPTY;
     private int intakeScanCooldown;
+    private final AABB renderBounds;
+    private final AABB intakeBounds;
 
     public ItemStack displayFood() {
         return isFood(items.get(0)) ? items.get(0).copyWithCount(1) : ItemStack.EMPTY;
@@ -58,11 +60,15 @@ public class SpiceMakerEntity extends BlockEntity implements Container, MenuProv
         syncDisplayedItems();
     }
 
+    private static boolean sameDisplayedStack(ItemStack a, ItemStack b) {
+        return a.isEmpty() ? b.isEmpty() : !b.isEmpty() && ItemStack.isSameItemSameTags(a, b);
+    }
+
     private void syncDisplayedItems() {
         if (level == null || level.isClientSide) return;
         ItemStack displayed = displayBottleForRender();
         ItemStack food = displayFoodForRender();
-        if (!ItemStack.matches(lastDisplayedBottle, displayed) || !ItemStack.matches(lastDisplayedFood, food)) {
+        if (!sameDisplayedStack(lastDisplayedBottle, displayed) || !sameDisplayedStack(lastDisplayedFood, food)) {
             lastDisplayedBottle = displayed.isEmpty() ? ItemStack.EMPTY : displayed.copyWithCount(1);
             lastDisplayedFood = food.isEmpty() ? ItemStack.EMPTY : food.copyWithCount(1);
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
@@ -91,15 +97,14 @@ public class SpiceMakerEntity extends BlockEntity implements Container, MenuProv
     public SpiceMakerEntity(BlockPos pos, BlockState state) {
         super(MachineRegistry.ENTITY.get(), pos, state);
         intakeScanCooldown = Math.floorMod(Long.hashCode(pos.asLong()), INTAKE_SCAN_INTERVAL);
+        double topY = pos.getY() + SpiceMakerBlock.MODEL_HEIGHT_BLOCKS;
+        renderBounds = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, topY, pos.getZ() + 1);
+        intakeBounds = new AABB(pos.getX(), topY, pos.getZ(), pos.getX() + 1, topY + 0.25, pos.getZ() + 1);
     }
-    @Override public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
-                worldPosition.getX() + 1, worldPosition.getY() + SpiceMakerBlock.MODEL_HEIGHT_BLOCKS,
-                worldPosition.getZ() + 1);
-    }
+    @Override public AABB getRenderBoundingBox() { return renderBounds; }
     public static boolean isFood(ItemStack stack) { return !stack.isEmpty() && stack.getFoodProperties(null) != null; }
     public static boolean isEmptyBottle(ItemStack stack) {
-        return stack.getItem() instanceof SpiceBottleItem bottle && SpiceBottleData.read(stack, bottle.definition()).servings() == 0;
+        return stack.getItem() instanceof SpiceBottleItem bottle && !SpiceBottleData.isFilled(stack, bottle.definition());
     }
     public static void tick(Level level, BlockPos pos, BlockState state, SpiceMakerEntity machine) {
         if (level.isClientSide) return;
@@ -136,25 +141,26 @@ public class SpiceMakerEntity extends BlockEntity implements Container, MenuProv
         int limit = input.isEmpty() ? getMaxStackSize() : Math.min(getMaxStackSize(), input.getMaxStackSize());
         if (!input.isEmpty() && (!isFood(input) || input.getCount() >= limit)) return;
         // Dropped items rest on the resized hopper at the top of the model.
-        double intakeY = pos.getY() + SpiceMakerBlock.MODEL_HEIGHT_BLOCKS;
-        AABB intake = new AABB(pos.getX(), intakeY, pos.getZ(),
-                pos.getX() + 1, intakeY + 0.25, pos.getZ() + 1);
-        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, intake, candidate -> candidate.isAlive())) {
-            ItemStack dropped = entity.getItem().copy();
-            if (!isFood(dropped) || (!input.isEmpty() && !ItemStack.isSameItemSameTags(input, dropped))) continue;
-            int capacity = Math.min(getMaxStackSize(), dropped.getMaxStackSize()) - input.getCount();
-            int count = Math.min(capacity, dropped.getCount());
+        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, intakeBounds, ItemEntity::isAlive)) {
+            ItemStack raw = entity.getItem();
+            if (!isFood(raw) || (!input.isEmpty() && !ItemStack.isSameItemSameTags(input, raw))) continue;
+            int capacity = Math.min(getMaxStackSize(), raw.getMaxStackSize()) - input.getCount();
+            int count = Math.min(capacity, raw.getCount());
             if (count <= 0) break;
             if (input.isEmpty()) {
-                setItem(0, dropped.copyWithCount(count));
+                setItem(0, raw.copyWithCount(count));
                 input = items.get(0);
             } else {
                 input.grow(count);
                 inventoryChanged();
             }
-            dropped.shrink(count);
-            if (dropped.isEmpty()) entity.discard();
-            else entity.setItem(dropped);
+            if (count >= raw.getCount()) {
+                entity.discard();
+            } else {
+                ItemStack remaining = raw.copy();
+                remaining.shrink(count);
+                entity.setItem(remaining);
+            }
             if (input.getCount() >= Math.min(getMaxStackSize(), input.getMaxStackSize())) break;
         }
     }

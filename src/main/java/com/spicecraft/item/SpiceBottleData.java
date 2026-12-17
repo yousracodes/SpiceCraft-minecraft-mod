@@ -18,8 +18,10 @@ public final class SpiceBottleData {
     public record Contents(ResourceLocation sourceFood, int servings, int powderColor) {}
 
     public static Contents read(ItemStack stack, BottleDefinition definition) {
-        CompoundTag root = stack.getTag();
-        CompoundTag tag = root == null ? new CompoundTag() : root.getCompound(KEY);
+        CompoundTag tag = stack.getTagElement(KEY);
+        if (tag == null) {
+            return new Contents(null, 0, definition.defaultPowderColor());
+        }
         if (tag.contains("version") && tag.getInt("version") != VERSION) {
             return new Contents(null, 0, definition.defaultPowderColor());
         }
@@ -27,6 +29,24 @@ public final class SpiceBottleData {
         int servings = source == null ? 0 : Math.max(0, Math.min(definition.capacity(), tag.getInt("servings")));
         int color = tag.contains("powder_color") ? tag.getInt("powder_color") & 0xFFFFFF : definition.defaultPowderColor();
         return new Contents(servings == 0 ? null : source, servings, color);
+    }
+
+    /** Fast-path check for rendering and machine ticks without allocating Contents or ResourceLocation. */
+    public static boolean isFilled(ItemStack stack, BottleDefinition definition) {
+        CompoundTag tag = stack.getTagElement(KEY);
+        if (tag == null) return false;
+        if (tag.contains("version") && tag.getInt("version") != VERSION) return false;
+        if (tag.getInt("servings") <= 0 || definition.capacity() <= 0) return false;
+        String source = tag.getString("source_food");
+        return !source.isEmpty() && ResourceLocation.isValidResourceLocation(source);
+    }
+
+    /** Zero-allocation fast-path for per-quad item tinting. */
+    public static int powderColor(ItemStack stack, BottleDefinition definition) {
+        CompoundTag tag = stack.getTagElement(KEY);
+        if (tag == null) return definition.defaultPowderColor();
+        if (tag.contains("version") && tag.getInt("version") != VERSION) return definition.defaultPowderColor();
+        return tag.contains("powder_color") ? tag.getInt("powder_color") & 0xFFFFFF : definition.defaultPowderColor();
     }
 
     public static void fill(ItemStack stack, ResourceLocation source, int servings, int color) {

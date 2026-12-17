@@ -35,7 +35,7 @@ import net.minecraftforge.network.NetworkHooks;
 
 public class SpiceMakerBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    public static final double MODEL_HEIGHT_PIXELS = 22.85714;
+    public static final double MODEL_HEIGHT_PIXELS = 16.0;
     public static final double MODEL_HEIGHT_BLOCKS = MODEL_HEIGHT_PIXELS / 16.0;
     private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, MODEL_HEIGHT_PIXELS, 16);
 

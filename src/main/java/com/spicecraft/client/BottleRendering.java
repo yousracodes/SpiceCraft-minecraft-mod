@@ -18,13 +18,13 @@ public final class BottleRendering {
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> ItemProperties.register(ModItems.SPICE_BOTTLE.get(),
                 new ResourceLocation(SpiceCraft.MOD_ID, "filled"),
-                (stack, level, entity, seed) -> SpiceBottleData.read(stack,
-                        ((SpiceBottleItem) stack.getItem()).definition()).servings() > 0 ? 1 : 0));
+                (stack, level, entity, seed) -> SpiceBottleData.isFilled(stack,
+                        ((SpiceBottleItem) stack.getItem()).definition()) ? 1 : 0));
     }
     @SubscribeEvent
     public static void colors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tint) -> tint == 0
-                ? 0xFF000000 | SpiceBottleData.read(stack,
-                        ((SpiceBottleItem) stack.getItem()).definition()).powderColor() : -1, ModItems.SPICE_BOTTLE.get());
+                ? 0xFF000000 | SpiceBottleData.powderColor(stack,
+                        ((SpiceBottleItem) stack.getItem()).definition()) : -1, ModItems.SPICE_BOTTLE.get());
     }
 }
